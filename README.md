@@ -1,4 +1,4 @@
-# flutter_green_apples
+# flutter_quality_app
 
 A new Flutter project.
 
