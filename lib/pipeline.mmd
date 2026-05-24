@@ -1,0 +1,22 @@
+flowchart TD
+    %% Стили блоков
+    classDef input fill:#fff3e0,stroke:#e65100,stroke-width:2px,rx:8px,ry:8px;
+    classDef stage fill:#e3f2fd,stroke:#1565c0,stroke-width:2px,rx:8px,ry:8px;
+    classDef process fill:#f3e5f5,stroke:#6a1b9a,stroke-width:2px,rx:8px,ry:8px;
+    classDef output fill:#e8f5e9,stroke:#2e7d32,stroke-width:2px,rx:8px,ry:8px;
+
+    %% Узлы конвейера
+    Start[Исходная модель<br>TensorFlow / PyTorch / ONNX<br>Точность: FP32<br>Размер: ~25–50 МБ]:::input
+    
+    Step1[Этап 1: Конвертация в ONNX<br>• Экспорт вычислительного графа<br>• Унификация операторов (ONNX OpSet)<br>• Валидация совместимости слоёв]:::stage
+    
+    Step2[Этап 2: Оптимизация графа<br>• Constant Folding<br>• Operator Fusion (Conv+BN+ReLU)<br>• Dead Code Elimination<br>• Layout Optimization NHWC↔NCHW]:::process
+    
+    Step3[Этап 3: Квантование<br>• PTQ / QAT<br>• Калибровка активаций (min, max)<br>• Аффинное преобразование FP32→INT8/FP16<br>• Mixed Precision (опционально)]:::process
+    
+    Step4[Этап 4: Экспорт в TFLite / Core ML<br>• Конвертация .onnx → .tflite / .mlmodel<br>• Делегаты: XNNPACK, GPU, NNAPI, Neural Engine<br>• Генерация metadata и аннотаций]:::stage
+    
+    Step5[Этап 5: Валидация и бенчмаркинг<br>• Замер: Latency, RAM, Энергопотребление<br>• Контроль ΔAccuracy ≤ 3%<br>• Финальная модель для деплоя]:::output
+
+    %% Связи
+    Start --> Step1 --> Step2 --> Step3 --> Step4 --> Step5

@@ -1,0 +1,80 @@
+// lib/utils/benchmark.dart
+import 'dart:io';
+import 'dart:typed_data';
+import 'package:path_provider/path_provider.dart';
+import '../services/tflite_service.dart';
+
+class Benchmark {
+  static Future<Map<String, dynamic>> run({
+    required String modelPath,
+    required Uint8List testImage,
+    int iterations = 50,
+  }) async {
+    final service = TFLiteService();
+    await service.loadModel(modelPath);
+
+    final latencies = <int>[];
+    final memoryStart = ProcessInfo.currentRss;
+
+    // Warm-up
+    for (int i = 0; i < 5; i++) {
+      await service.runInference(testImage);
+    }
+
+    // Замер
+    for (int i = 0; i < iterations; i++) {
+      final result = await service.runInference(testImage);
+      latencies.add(result.latencyMs);
+    }
+
+    final memoryEnd = ProcessInfo.currentRss;
+    service.dispose();
+
+    latencies.sort();
+    final median = latencies[iterations ~/ 2];
+    final p95 = latencies[(iterations * 0.95).round()];
+
+    return {
+      'model': modelPath.split('/').last,
+      'iterations': iterations,
+      'latency_avg_ms': latencies.reduce((a, b) => a + b) / iterations,
+      'latency_median_ms': median,
+      'latency_p95_ms': p95,
+      'latency_min_ms': latencies.first,
+      'latency_max_ms': latencies.last,
+      'memory_delta_kb': (memoryEnd - memoryStart) ~/ 1024,
+      'fps_estimate': (1000 / median).toStringAsFixed(1),
+    };
+  }
+
+  /// Сохраняет результаты в файл для вставки в диплом
+  static Future<void> saveReport(Map<String, dynamic> results) async {
+    final dir = await getApplicationDocumentsDirectory();
+    final file = File('${dir.path}/benchmark_report.txt');
+    
+    final report = '''
+📊 BENCHMARK REPORT — ${DateTime.now().toIso8601String()}
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Модель: ${results['model']}
+Итераций: ${results['iterations']}
+
+⏱ LATENCY:
+  • Среднее: ${results['latency_avg_ms'].toStringAsFixed(2)} мс
+  • Медиана: ${results['latency_median_ms']} мс  ← основной показатель
+  • P95: ${results['latency_p95_ms']} мс
+  • Мин/Макс: ${results['latency_min_ms']} / ${results['latency_max_ms']} мс
+
+🚀 PERFORMANCE:
+  • Оценка FPS: ${results['fps_estimate']}
+  • Потребление памяти: ${results['memory_delta_kb']} KB
+
+✅ РЕКОМЕНДАЦИЯ ДЛЯ ДИПЛОМА:
+  Укажите медианную задержку (${results['latency_median_ms']} мс) 
+  как основной показатель производительности Edge AI.
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+''';
+    
+    await file.writeAsString(report);
+    print('📄 Отчёт сохранён: ${file.path}');
+  }
+}
